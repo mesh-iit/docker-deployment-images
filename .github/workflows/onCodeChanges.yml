@@ -572,18 +572,6 @@ jobs:
           id: push-binaries-ghcr
           if: steps.get_args.outputs.CMPL_BIN == 'true'
           run: docker push ${{ env.REGISTRY }}/${{ env.REPOSITORY_NAME }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.IMG_NAME }}_binaries"
-
-        - name: Clean untagged Ghcr.io images
-          if: ${{ !cancelled() && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
-          continue-on-error: true
-          uses: actions/delete-package-versions@v5
-          with:
-            owner: ${{ env.REPOSITORY_OWNER }}
-            package-name: ${{ github.event.repository.name }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.PACKAGE_NAME }}
-            package-type: container
-            min-versions-to-keep: 0
-            delete-only-untagged-versions: 'true'
-
         # - name: Trigger testing pipeline for source image
         #   if: steps.build-sources.outcome == 'success' && steps.push-sources.outcome == 'success' && steps.get_args.outputs.demos_flag_output == 'true' && ! cancelled()
         #   uses: peter-evans/repository-dispatch@v3
@@ -844,17 +832,6 @@ jobs:
           id: push-binaries-ghcr
           if: steps.get_args.outputs.CMPL_BIN == 'true'
           run: docker push ${{ env.REGISTRY }}/${{ env.REPOSITORY_NAME }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.IMG_NAME }}_binaries"
-
-        - name: Clean untagged Ghcr.io images
-          if: ${{ !cancelled() && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
-          continue-on-error: true
-          uses: actions/delete-package-versions@v5
-          with:
-            owner: ${{ env.REPOSITORY_OWNER }}
-            package-name: ${{ github.event.repository.name }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.PACKAGE_NAME }}
-            package-type: container
-            min-versions-to-keep: 0
-            delete-only-untagged-versions: 'true'
 
     trigger_children_build:
       runs-on: [ubuntu-latest]

@@ -74,13 +74,3 @@ jobs:
             release=${{ steps.meta.outputs.version }}
             sbtag=${{ matrix.tag }}
             metadata=${{ steps.meta.outputs.metadata }}
-
-      - name: Clean untagged Ghcr.io images
-        if: ${{ env.PUSH_TO_REGISTRY == 'true' && steps.build-push.outcome == 'success' }}
-        continue-on-error: true
-        uses: actions/delete-package-versions@v5
-        with:
-          package-name: ${{ matrix.image }}
-          package-type: container
-          min-versions-to-keep: 0
-          delete-only-untagged-versions: 'true'
