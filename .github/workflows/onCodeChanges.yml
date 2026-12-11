@@ -8,6 +8,10 @@ on:
             - 'dockerfile_images/**'
     repository_dispatch:
         types: [repository_trigger,robotology_trigger, cron_trigger]
+concurrency:
+  group: ghcr-publish-and-cleanup
+  queue: max
+
 env:
   REGISTRY: ghcr.io
   REPOSITORY_NAME: ${{ github.repository }}
@@ -15,6 +19,7 @@ env:
   DOCKERHUB_OWNER: ${{ secrets.DOCKERHUB_USERNAME }}
   DEFAULT_USER: defaultuser
   IMAGE_PREFIX: cd_
+  CLEANUP_AFTER_PUSH: ${{ toJSON(github.event.client_payload.cleanup_after_push) == 'true' || (toJSON(github.event.client_payload.cleanup_after_push) == 'null' && github.event.action != 'repository_trigger') }}
   SUPERBUILD_TAG: v2023.08.0
 
 jobs:
@@ -290,6 +295,9 @@ jobs:
         version: ${{ steps.set-matrix.outputs.version }}
 
     build_push:
+      concurrency:
+        group: ghcr-build-app-${{ matrix.apps }}
+        queue: max
       runs-on: [ubuntu-latest]
       permissions:
         contents: read
@@ -573,17 +581,16 @@ jobs:
           if: steps.get_args.outputs.CMPL_BIN == 'true'
           run: docker push ${{ env.REGISTRY }}/${{ env.REPOSITORY_NAME }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.IMG_NAME }}_binaries"
 
-        - name: Clean untagged Ghcr.io images
-          if: ${{ !cancelled() && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
+        - name: Clean up unreferenced GHCR versions
+          if: ${{ !cancelled() && env.CLEANUP_AFTER_PUSH == 'true' && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
           continue-on-error: true
-          uses: actions/delete-package-versions@v5
+          uses: UnitVectorY-Labs/delete-package-versions@aa34e27dab37754c094e007926a5fa0a9ead6def # v5.0.1-uvy.2
           with:
-            owner: ${{ env.REPOSITORY_OWNER }}
+            owner: ${{ github.repository_owner }}
             package-name: ${{ github.event.repository.name }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.PACKAGE_NAME }}
             package-type: container
             min-versions-to-keep: 0
             delete-only-untagged-versions: 'true'
-
         # - name: Trigger testing pipeline for source image
         #   if: steps.build-sources.outcome == 'success' && steps.push-sources.outcome == 'success' && steps.get_args.outputs.demos_flag_output == 'true' && ! cancelled()
         #   uses: peter-evans/repository-dispatch@v3
@@ -608,6 +615,9 @@ jobs:
       #     tag_name: ${{ steps.get_version.outputs.TAG }}
 
     build_push_custom:
+      concurrency:
+        group: ghcr-build-app-${{ matrix.apps }}
+        queue: max
       runs-on: [ubuntu-latest]
       permissions:
         contents: read
@@ -845,12 +855,12 @@ jobs:
           if: steps.get_args.outputs.CMPL_BIN == 'true'
           run: docker push ${{ env.REGISTRY }}/${{ env.REPOSITORY_NAME }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.IMG_NAME }}_binaries"
 
-        - name: Clean untagged Ghcr.io images
-          if: ${{ !cancelled() && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
+        - name: Clean up unreferenced GHCR versions
+          if: ${{ !cancelled() && env.CLEANUP_AFTER_PUSH == 'true' && (steps.push-sources-ghcr.outcome == 'success' || steps.push-binaries-ghcr.outcome == 'success') }}
           continue-on-error: true
-          uses: actions/delete-package-versions@v5
+          uses: UnitVectorY-Labs/delete-package-versions@aa34e27dab37754c094e007926a5fa0a9ead6def # v5.0.1-uvy.2
           with:
-            owner: ${{ env.REPOSITORY_OWNER }}
+            owner: ${{ github.repository_owner }}
             package-name: ${{ github.event.repository.name }}/${{ env.IMAGE_PREFIX }}${{ steps.get_args.outputs.PACKAGE_NAME }}
             package-type: container
             min-versions-to-keep: 0
@@ -869,7 +879,8 @@ jobs:
             token: ${{ secrets.GITHUB_TOKEN  }}
             repository: ${{ env.REPOSITORY_NAME }}
             event-type: repository_trigger
-            client-payload: '{"version": "${{ github.event.client_payload.version }}", "type": "repository_trigger", "img_list": "${{ needs.check_files.outputs.children_matrix }}"}'
+            client-payload: >-
+              {"version": "${{ github.event.client_payload.version }}", "type": "repository_trigger", "cleanup_after_push": ${{ toJSON(env.CLEANUP_AFTER_PUSH == 'true') }}, "img_list": "${{ needs.check_files.outputs.children_matrix }}"}
             
         # in the case where we are building "master" versions, we need to send a trigger that build only master, e.g.: "cron_trigger"
         - name: Repository Dispatch for master
@@ -879,4 +890,5 @@ jobs:
             token: ${{ secrets.GITHUB_TOKEN  }}
             repository: ${{ env.REPOSITORY_NAME }}
             event-type: cron_trigger
-            client-payload: '{"type": "cron_trigger", "img_list": "${{ needs.check_files.outputs.children_matrix }}"}'
+            client-payload: >-
+              {"type": "cron_trigger", "cleanup_after_push": ${{ toJSON(env.CLEANUP_AFTER_PUSH == 'true') }}, "img_list": "${{ needs.check_files.outputs.children_matrix }}"}

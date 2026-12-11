@@ -10,6 +10,10 @@ on:
           description: 'version of superbuild'
           required: true
           default: 'v2023.x.y'
+        cleanup_after_push:
+          description: 'Clean up unreferenced GHCR versions after publishing release images'
+          type: boolean
+          default: false
 env:
 
   REPOSITORY_NAME: ${{ github.repository }}
@@ -71,5 +75,5 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ env.REPOSITORY_NAME }}
           event-type: repository_trigger
-          client-payload: '{"version": "${{ steps.get_version.outputs.version }}", "type": "repository_trigger", "img_list": "superbuild superbuild-icubhead superbuild-icubhead-withuser superbuild-ros2"}'
-          
+          client-payload: >-
+            {"version": "${{ steps.get_version.outputs.version }}", "type": "repository_trigger", "cleanup_after_push": ${{ toJSON(inputs.cleanup_after_push == true || toJSON(github.event.client_payload.cleanup_after_push) == 'true') }}, "img_list": "superbuild superbuild-icubhead superbuild-icubhead-withuser superbuild-ros2"}
