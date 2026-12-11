@@ -891,4 +891,4 @@ jobs:
             repository: ${{ env.REPOSITORY_NAME }}
             event-type: cron_trigger
             client-payload: >-
-            {"type": "cron_trigger", "cleanup_after_push": ${{ toJSON(env.CLEANUP_AFTER_PUSH == 'true') }}, "img_list": "${{ needs.check_files.outputs.children_matrix }}"}
+              {"type": "cron_trigger", "cleanup_after_push": ${{ toJSON(env.CLEANUP_AFTER_PUSH == 'true') }}, "img_list": "${{ needs.check_files.outputs.children_matrix }}"}
