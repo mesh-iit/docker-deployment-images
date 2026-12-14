@@ -2,6 +2,11 @@ name: Devel
 
 on: 
     workflow_dispatch:
+      inputs:
+        cleanup_after_push:
+          description: 'Clean up unreferenced GHCR versions after a successful push'
+          type: boolean
+          default: true
     schedule:
     # The job runs every two weeks
      - cron: '0 0 1,15 * *'
@@ -20,4 +25,5 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
           event-type: cron_trigger
-          client-payload: '{"version": "master", "type": "cron_trigger", "img_list": "superbuild superbuild-icubhead superbuild-icubhead-withuser superbuild-ros2"}'
+          client-payload: >-
+            {"version": "master", "type": "cron_trigger", "cleanup_after_push": ${{ toJSON(github.event_name == 'schedule' || inputs.cleanup_after_push) }}, "img_list": "superbuild superbuild-icubhead superbuild-icubhead-withuser superbuild-ros2"}

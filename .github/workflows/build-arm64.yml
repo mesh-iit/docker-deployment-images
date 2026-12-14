@@ -7,9 +7,17 @@ on:
         description: 'Push to registry'
         required: false
         default: 'false'
+      cleanup_after_push:
+        description: 'Clean up unreferenced GHCR versions after a successful push'
+        type: boolean
+        default: false
   schedule:
     # The job runs once a month
       - cron: '0 0 1 * *'
+
+concurrency:
+  group: ghcr-publish-and-cleanup
+  queue: max
 
 env:
   REGISTRY: ghcr.io
@@ -20,6 +28,9 @@ jobs:
   build-arm64:
     name: Build ARM64 Images
     runs-on: ubuntu-22.04-arm
+    concurrency:
+      group: ghcr-build-arm64-${{ matrix.image }}
+      queue: max
     strategy:
       matrix:
         image:
@@ -75,11 +86,12 @@ jobs:
             sbtag=${{ matrix.tag }}
             metadata=${{ steps.meta.outputs.metadata }}
 
-      - name: Clean untagged Ghcr.io images
-        if: ${{ env.PUSH_TO_REGISTRY == 'true' && steps.build-push.outcome == 'success' }}
+      - name: Clean up unreferenced GHCR versions
+        if: ${{ env.PUSH_TO_REGISTRY == 'true' && steps.build-push.outcome == 'success' && (github.event_name == 'schedule' || inputs.cleanup_after_push) }}
         continue-on-error: true
-        uses: actions/delete-package-versions@v5
+        uses: UnitVectorY-Labs/delete-package-versions@aa34e27dab37754c094e007926a5fa0a9ead6def # v5.0.1-uvy.2
         with:
+          owner: ${{ github.repository_owner }}
           package-name: ${{ matrix.image }}
           package-type: container
           min-versions-to-keep: 0
